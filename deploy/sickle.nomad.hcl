@@ -71,6 +71,8 @@ EOF
       }
 
       # GitHub -> 企业微信 Webhook 配置
+      # 机器人 key 不要写进仓库，部署前先写入 Nomad Variable：
+      #   nomad var put nomad/jobs/sickle wecom_webhook_key=<key>
       template {
         data = <<EOF
 {
@@ -109,7 +111,7 @@ EOF
             "name": "wechat",
             "type": "wechat_work",
             "config": {
-                "webhook_url": "https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=fa29effe-773e-4f8f-918d-7f4663d6b480",
+                "webhook_url": "https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key={{ with nomadVar "nomad/jobs/sickle" }}{{ .wecom_webhook_key }}{{ end }}",
                 "method": "POST",
                 "headers": {
                     "Content-Type": "application/json"
