@@ -39,21 +39,21 @@ func SaveConfigFile(path string, config interface{}) error {
 		return err
 	}
 
-	f, err := os.Create(path)
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0600)
 	if err != nil {
-		log.Error(err)
+		log.Error("Failed to save JSON file")
 		return err
 	}
 	defer func(f *os.File) {
 		err := f.Close()
 		if err != nil {
-			log.Error(err)
+			log.Error("Failed to save JSON file")
 		}
 	}(f)
 
 	_, err = f.Write(file)
 	if err != nil {
-		log.Error(err)
+		log.Error("Failed to save JSON file")
 		return err
 	}
 

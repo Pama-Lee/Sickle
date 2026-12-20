@@ -27,25 +27,20 @@ func AddDestinationQueue(config DestinationQueueConfig) {
 func Start() {
 	log.Info("The destination queue is running...")
 	go func() {
-		for {
-			select {
-			case config := <-DestinationQueue:
-				// 转发
-				// 获取url
-				url := config.WebhookURL
-				// 获取data
-				data := config.Data
-				// 获取是否有headers
-				headers := config.Headers
-				// 转发
-				sendForward, err := forward.SendForward(config.Method, url, data, headers)
-				if err != nil {
-					log.Error(err)
-				}
-				log.Debug("response from ["+url+"]: ", sendForward)
-			}
+		for config := range DestinationQueue {
+			forwardOne(config)
 		}
 	}()
+}
+
+func forwardOne(config DestinationQueueConfig) {
+	// Both transport errors and response bodies can contain the complete webhook URL.
+	_, err := forward.SendForward(config.Method, config.WebhookURL, config.Data, config.Headers)
+	if err != nil {
+		log.Error("Webhook forwarding failed")
+		return
+	}
+	log.Debug("Webhook response received")
 }
 
 // GetDestinationQueueLen 获取队列长度

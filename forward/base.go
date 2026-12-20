@@ -4,6 +4,7 @@ import (
 	"Sickle/log"
 	"bytes"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 )
@@ -73,8 +74,7 @@ func SendForward(method string, url string, body map[string]interface{}, headers
 	} else if method == "GET" {
 		req, err = CreateGetRequest(url, body, headers)
 	} else {
-		log.Error("Method not supported")
-		return nil, nil
+		return nil, errors.New("unsupported forwarding method")
 	}
 	if err != nil {
 		return nil, err
@@ -91,7 +91,7 @@ func SendForward(method string, url string, body map[string]interface{}, headers
 	defer func(Body io.ReadCloser) {
 		err := Body.Close()
 		if err != nil {
-			log.Error(err)
+			log.Error("Failed to close webhook response")
 		}
 	}(resp.Body)
 	respBody, err := io.ReadAll(resp.Body)

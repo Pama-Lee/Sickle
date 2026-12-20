@@ -73,11 +73,11 @@ func GinLogger() gin.HandlerFunc {
 		// 在请求完成后记录日志
 		if c.Writer.Status() == 404 {
 			codeString := color.New(color.BgHiYellow).Add(color.FgHiWhite).SprintFunc()
-			Warn(c.Request.Method, c.Request.URL, codeString(c.Writer.Status()), c.Writer.Size(), c.ClientIP())
+			Warn(c.Request.Method, c.FullPath(), codeString(c.Writer.Status()), c.Writer.Size(), c.ClientIP())
 		}
 		if c.Writer.Status() == 500 {
 			codeString := color.New(color.BgHiRed).Add(color.FgHiWhite).SprintFunc()
-			Error(c.Request.Method, c.Request.URL, codeString(c.Writer.Status()), c.Writer.Size(), c.ClientIP())
+			Error(c.Request.Method, c.FullPath(), codeString(c.Writer.Status()), c.Writer.Size(), c.ClientIP())
 		}
 		if c.Writer.Status() == 200 {
 			// 计算耗时时间
@@ -85,7 +85,7 @@ func GinLogger() gin.HandlerFunc {
 			esTime := stopTime.Sub(startTime)
 			elapsedString := color.New(color.FgHiYellow).SprintFunc()
 			codeString := color.New(color.BgHiGreen).Add(color.FgHiWhite).SprintFunc()
-			Info(codeString(c.Writer.Status()), c.Request.Method, c.Request.URL, elapsedString(esTime), c.ClientIP())
+			Info(codeString(c.Writer.Status()), c.Request.Method, c.FullPath(), elapsedString(esTime), c.ClientIP())
 		}
 	}
 }

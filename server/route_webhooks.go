@@ -37,7 +37,7 @@ func post(c *gin.Context) {
 	err := c.BindJSON(&j)
 
 	if err != nil {
-		log.Error(err)
+		log.Error("Invalid webhook payload")
 		c.JSON(500, gin.H{
 			"message": "Internal Server Error",
 		})
@@ -83,7 +83,6 @@ func post(c *gin.Context) {
 							continue
 						}
 						newData := BindData(data, jsonEn)
-						log.Debug("data: ", newData)
 						// 获取是否有headers
 						headers := destinationEn.Config.Headers
 
