@@ -13,15 +13,16 @@ var (
 	Config *entity.Config
 )
 
-func init() {
-	// 初始化配置文件, 程序根目录的`config.json`文件
-	// 检查配置文件是否存在, 不存在则创建
-	if !tool.FileExists("config.json") {
-		// 创建配置文件
-		NewConfig()
+func initConfig() {
+	// A mounted configuration is required when an explicit path is supplied.
+	path := os.Getenv("SICKLE_CONFIG_FILE")
+	if path == "" {
+		path = "config.json"
+		if !tool.FileExists(path) {
+			NewConfig()
+		}
 	}
-	// 加载配置文件
-	config := LoadConfig()
+	config := LoadConfig(path)
 	// 初始化日志
 	log2.InitLogger(config)
 	Config = config
@@ -30,9 +31,9 @@ func init() {
 }
 
 // LoadConfig 加载配置文件
-func LoadConfig() *entity.Config {
+func LoadConfig(path string) *entity.Config {
 	// 打开配置文件
-	f, err := os.Open("config.json")
+	f, err := os.Open(path)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -58,7 +59,7 @@ func LoadConfig() *entity.Config {
 // NewConfig 创建配置文件
 func NewConfig() {
 	// 创建配置文件
-	f, err := os.Create("config.json")
+	f, err := os.OpenFile("config.json", os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
 	if err != nil {
 		log.Fatal(err)
 	}

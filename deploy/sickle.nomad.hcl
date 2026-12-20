@@ -34,7 +34,9 @@ job "sickle" {
 
       # 环境变量
       env {
-        TZ = "Asia/Shanghai"
+        TZ                      = "Asia/Shanghai"
+        SICKLE_CONFIG_FILE      = "config/config.json"
+        SICKLE_REQUIRED_WEBHOOK = "webhooks/github-wechat.json"
       }
 
       # 配置文件模板
@@ -67,16 +69,30 @@ job "sickle" {
 EOF
 
         destination = "local/config/config.json"
+        # The runtime image and task use UID 0. Match these IDs if the image user changes.
+        uid         = 0
+        gid         = 0
+        perms       = "0600"
         change_mode = "restart"
       }
 
       # GitHub -> 企业微信 Webhook 配置
+      # Preserve the current URL and UUID in nomad/jobs/sickle across renders.
+      # For a new installation provision a UUID and its matching URL once.
+      # Keep webhook_url, webhook_uuid and wecom_webhook_key together in that variable.
+      # Missing fields block rendering. Empty fields leave no usable JSON and startup fails.
       template {
+        error_on_missing_key = true
         data = <<EOF
+{{ with nomadVar "nomad/jobs/sickle" }}
+{{ $url := printf "%s" .webhook_url }}
+{{ $uuid := printf "%s" .webhook_uuid }}
+{{ $key := printf "%s" .wecom_webhook_key }}
+{{ if and $url $uuid $key }}
 {
     "name": "GitHub to WeChat Work",
-    "url": "",
-    "uuid": "",
+    "url": {{ $url | toJSON }},
+    "uuid": {{ $uuid | toJSON }},
     "source": {
         "type": "github",
         "config": {
@@ -109,7 +125,7 @@ EOF
             "name": "wechat",
             "type": "wechat_work",
             "config": {
-                "webhook_url": "https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=fa29effe-773e-4f8f-918d-7f4663d6b480",
+                "webhook_url": "https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key={{ $key | urlquery }}",
                 "method": "POST",
                 "headers": {
                     "Content-Type": "application/json"
@@ -156,9 +172,15 @@ EOF
         }
     ]
 }
+{{ end }}
+{{ end }}
 EOF
 
         destination = "local/webhooks/github-wechat.json"
+        # The runtime image and task use UID 0. Match these IDs if the image user changes.
+        uid         = 0
+        gid         = 0
+        perms       = "0600"
         change_mode = "restart"
       }
 

@@ -6,14 +6,20 @@ import (
 	"Sickle/store"
 	"Sickle/tool"
 	"encoding/json"
-	"strconv"
-
+	"errors"
 	"os"
 	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
 )
 
-func hookConfig() {
-	files, err := getConfigFiles("webhooks")
+func hookConfig() error {
+	required := os.Getenv("SICKLE_REQUIRED_WEBHOOK")
+	files, err := getConfigFiles("webhooks", required == "")
+	if err != nil || (required != "" && !slices.Contains(files, required)) {
+		return errors.New("webhook configuration unavailable")
+	}
 
 	// 检查request文件夹是否存在, 不存在则创建
 	if _, err := os.Stat("request"); os.IsNotExist(err) {
@@ -23,58 +29,65 @@ func hookConfig() {
 		}
 	}
 
-	if err != nil {
-		log.Error("Error:", err)
-		return
-	}
-
-	i := 0
-
 	for _, file := range files {
-		log.Debug("Processing:", file)
-		config, err := readConfigFile(file)
+		config, err := loadWebhook(file, required != "")
 		if err != nil {
-			log.Error("Error:", err)
+			if required != "" {
+				return errors.New("invalid managed webhook configuration")
+			}
+			log.Error("Skipping invalid webhook configuration")
 			continue
-		}
-
-		i = i + 1
-
-		// 检查配置文件中的 url 是否有效
-		if config.URL == "" {
-			log.Info("Webhook URL is empty, generating a new one...")
-			newUUID := tool.GenerateUUID()
-
-			var url string
-
-			// 如果Port为空或者为80，那么就不需要加端口号
-			if Config.Server.Port == 80 || Config.Server.Port == 0 {
-				url = Config.Server.Host + "/webhooks/" + newUUID
-			} else {
-				url = Config.Server.Host + ":" + strconv.Itoa(Config.Server.Port) + "/webhooks/" + newUUID
-			}
-			config.URL = url
-			config.UUID = newUUID
-			// 保存配置文件
-			err = tool.SaveConfigFile(file, config)
-			if err != nil {
-				log.Error(err)
-				continue
-			}
 		}
 
 		store.GlobalConfig = append(store.GlobalConfig, *config)
 		store.UUID2Config[config.UUID] = *config
 	}
 
-	log.Debug("Total:", i)
+	return nil
 }
 
-func getConfigFiles(folderPath string) ([]string, error) {
+func loadWebhook(file string, managed bool) (*entity.Webhook, error) {
+	raw, err := os.ReadFile(file)
+	if err != nil {
+		return nil, err
+	}
+	var config entity.Webhook
+	if err := json.Unmarshal(raw, &config); err != nil {
+		return nil, err
+	}
+	if strings.TrimSpace(config.URL) != "" && strings.TrimSpace(config.UUID) != "" {
+		return &config, nil
+	}
+
+	// Only an explicitly blank pair in a local file requests first-time setup.
+	// Never replace a surviving identifier or rewrite a rendered template.
+	var identity struct {
+		URL  *string `json:"url"`
+		UUID *string `json:"uuid"`
+	}
+	if managed || json.Unmarshal(raw, &identity) != nil ||
+		identity.URL == nil || identity.UUID == nil || *identity.URL != "" || *identity.UUID != "" {
+		return nil, errors.New("missing webhook URL or UUID")
+	}
+
+	host := Config.Server.Host
+	if port := Config.Server.Port; port != 80 && port != 0 {
+		host += ":" + strconv.Itoa(port)
+	}
+	config.UUID = tool.GenerateUUID()
+	config.URL = host + "/webhooks/" + config.UUID
+	if err := tool.SaveConfigFile(file, &config); err != nil {
+		return nil, err
+	}
+	log.Info("Generated initial webhook identity")
+	return &config, nil
+}
+
+func getConfigFiles(folderPath string, createExample bool) ([]string, error) {
 	var files []string
 
 	// 检查文件夹是否存在, 不存在则创建
-	if _, err := os.Stat(folderPath); os.IsNotExist(err) {
+	if _, err := os.Stat(folderPath); createExample && os.IsNotExist(err) {
 		err := os.Mkdir(folderPath, os.ModePerm)
 		if err != nil {
 			return nil, err
@@ -177,19 +190,4 @@ func getConfigFiles(folderPath string) ([]string, error) {
 	}
 
 	return files, nil
-}
-
-func readConfigFile(filePath string) (*entity.Webhook, error) {
-	file, err := os.ReadFile(filePath)
-	if err != nil {
-		return nil, err
-	}
-
-	var config entity.Webhook
-	err = json.Unmarshal(file, &config)
-	if err != nil {
-		return nil, err
-	}
-
-	return &config, nil
 }

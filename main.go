@@ -35,6 +35,7 @@ __       _____ _      __   __         __
 */
 
 func main() {
+	initConfig()
 	printBanner()
 
 	if Config != nil {
@@ -46,7 +47,10 @@ func main() {
 	} else {
 		log.Error("Config is nil")
 	}
-	hookConfig()
+	if err := hookConfig(); err != nil {
+		log.Error(err)
+		Exit(1)
+	}
 	log.Info("Successfully loaded " + strconv.Itoa(len(store.GlobalConfig)) + " webhook(s)")
 
 	// 开启单独的线程处理channel
@@ -126,7 +130,10 @@ func Reload() {
 		}
 	}
 
-	hookConfig()
+	if err := hookConfig(); err != nil {
+		log.Error(err)
+		Exit(1)
+	}
 	log.Info("Sickle is reloaded")
 
 }
